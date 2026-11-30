@@ -104,7 +104,7 @@ for s in studies:
     for t in s.trials:
         steps = sorted(t.intermediate_values)
         done = t.state == optuna.trial.TrialState.COMPLETE
-        plt.plot([k + 1 for k in steps], [t.intermediate_values[k] for k in steps],
+        plt.plot(steps, [t.intermediate_values[k] for k in steps],
                  color="C0" if done else "C3", alpha=0.6 if done else 0.25, lw=1)
 plt.plot([], [], color="C0", label="complete"); plt.plot([], [], color="C3", label="pruned")
 plt.xlabel("epoch"); plt.ylabel("validation accuracy")
@@ -114,7 +114,7 @@ plt.savefig(OUT / "hb_learning_curves.png", dpi=200, bbox_inches="tight")
 plt.show()
 
 full = [t for s in studies for t in s.trials if t.state == optuna.trial.TrialState.COMPLETE]
-ep1 = pd.Series([t.intermediate_values[0] for t in full]).rank()
+ep1 = pd.Series([t.intermediate_values[1] for t in full]).rank()
 ep10 = pd.Series([t.value for t in full]).rank()
 print(f"Spearman(epoch 1, epoch 10) over {len(full)} complete trials: {np.corrcoef(ep1, ep10)[0, 1]:.3f}")
 

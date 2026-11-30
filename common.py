@@ -84,10 +84,10 @@ def objective(trial):
     model = build_mlp(n_layers, units, dropout).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
 
-    for epoch in range(EPOCHS):
+    for epoch in range(1, EPOCHS + 1):
         train_one_epoch(model, opt, Xtr, ytr, bs)
         acc = accuracy(model, Xva, yva)
-        trial.report(acc, epoch)
+        trial.report(acc, epoch)  # step = epochs completed, which HyperbandPruner treats as the resource
         if trial.should_prune():
             raise optuna.TrialPruned()
     return acc
