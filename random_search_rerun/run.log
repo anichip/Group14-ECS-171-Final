@@ -1,0 +1,16 @@
+device: cuda
+seed 0: best val acc 0.5716, 4.2 min
+seed 1: best val acc 0.5714, 4.3 min
+seed 2: best val acc 0.5714, 3.6 min
+ seed  best_val_acc  total_min  total_epochs  min_to_target  epochs_to_target
+    0        0.5716     4.1868           500         0.0405                10
+    1        0.5714     4.3155           500         2.5928               310
+    2        0.5714     3.6025           500         1.9783               310
+best val acc: mean 0.5715, std 0.0001
+{'lr': 0.5089090457671154, 'dropout': 0.21232941838886607, 'units': 0.18083080967764886, 'batch_size': 0.04771710044260439, 'weight_decay': 0.047639646044039585, 'n_layers': 0.0025739796797257576}
+ seed  val_acc  test_acc
+    0   0.5716    0.5572
+    1   0.5714    0.5681
+    2   0.5714    0.5598
+test acc: mean 0.5617, std 0.0057
+saved rs_best_mlp.pt and rs_best_config.json

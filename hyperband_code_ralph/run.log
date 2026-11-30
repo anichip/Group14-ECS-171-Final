@@ -1,0 +1,29 @@
+device: cuda
+seed 0: 112 trials, best val acc 0.5716, 4.3 min
+seed 1: 100 trials, best val acc 0.5742, 4.5 min
+seed 2: 114 trials, best val acc 0.5736, 4.1 min
+      view  seed  best_val_acc  total_min  total_epochs  min_to_target  epochs_to_target  n_trials  n_complete
+ 50_trials     0        0.5716     1.9946           244         0.0413                10        50          12
+ 50_trials     1        0.5714     2.2828           249         1.5991               163        50          13
+ 50_trials     2        0.5714     1.3785           203         1.3538               198        50           7
+500_epochs     0        0.5716     4.2772           507         0.0413                10       112          17
+500_epochs     1        0.5742     4.5213           501         1.5991               163       100          19
+500_epochs     2        0.5736     4.1414           506         1.3538               198       114          12
+              mean     std
+view                      
+500_epochs  0.5731  0.0014
+50_trials   0.5715  0.0001
+Spearman(epoch 1, epoch 10) over 48 complete trials: 0.771
+{'units': 0.6710305319590258, 'lr': 0.19495663291320198, 'weight_decay': 0.11172732532152387, 'dropout': 0.011671775554450666, 'batch_size': 0.009973355875472534, 'n_layers': 0.0006403783763251722}
+      view  seed  val_acc  test_acc
+ 50_trials     0   0.5716    0.5572
+ 50_trials     1   0.5714    0.5681
+ 50_trials     2   0.5714    0.5598
+500_epochs     0   0.5716    0.5572
+500_epochs     1   0.5742    0.5631
+500_epochs     2   0.5736    0.5611
+              mean     std
+view                      
+500_epochs  0.5605  0.0030
+50_trials   0.5617  0.0057
+saved hb_best_mlp.pt and hb_best_config.json
