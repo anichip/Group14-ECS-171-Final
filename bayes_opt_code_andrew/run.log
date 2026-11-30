@@ -1,0 +1,22 @@
+device: cuda
+seed 0: best val acc 0.5784, 6.1 min
+seed 1: best val acc 0.5774, 5.2 min
+seed 2: best val acc 0.5734, 3.8 min
+ seed  best_val_acc  total_min  total_epochs  min_to_target  epochs_to_target
+    0        0.5784     6.1119           500         0.0416                10
+    1        0.5774     5.1539           500         3.2545               270
+    2        0.5734     3.8277           500         1.1118               160
+best val acc: mean 0.5764, std 0.0026
+/home/rdori/repos/ecs171/Group14-ECS-171-Final/bayes_opt_code_andrew/bayes_opt.py:74: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+{'lr': 0.49034027560382515, 'units': 0.3119300991408075, 'dropout': 0.11075689349069855, 'weight_decay': 0.08321489914383019, 'batch_size': 0.0026633537393597117, 'n_layers': 0.0010944788814788728}
+/home/rdori/repos/ecs171/Group14-ECS-171-Final/bayes_opt_code_andrew/bayes_opt.py:90: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+/home/rdori/repos/ecs171/Group14-ECS-171-Final/bayes_opt_code_andrew/bayes_opt.py:102: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+ seed  val_acc  test_acc
+    0   0.5784    0.5667
+    1   0.5774    0.5613
+    2   0.5734    0.5633
+test acc: mean 0.5638, std 0.0027
+saved bo_best_mlp.pt and bo_best_config.json
