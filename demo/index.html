@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The tuning race: who reaches 56.5% first?</title>
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f6f6f4; --border: #e2e2de; --grid: #ececea;
+    --text: #191919; --text-2: #666666;
+    --rs: #257de0; --hb: #f47230; --bo: #00b894;
+    --finish-a: #191919; --finish-b: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface: #191919; --surface-2: #222220; --border: #383836; --grid: #2c2c2a;
+      --text: #efefef; --text-2: #9c9c9c;
+      --rs: #338ced; --hb: #e76624; --bo: #00a888;
+      --finish-a: #efefef; --finish-b: #191919;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--surface); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 40px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--text-2); margin: 0 0 20px; max-width: 820px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 14px; }
+  .group { display: flex; align-items: center; gap: 8px; }
+  .group > span { color: var(--text-2); font-size: 13px; }
+  button, .seg label {
+    font: inherit; font-size: 14px; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover, .seg label:hover { border-color: var(--text-2); }
+  button.primary { background: var(--text); color: var(--surface); border-color: var(--text); min-width: 118px; font-weight: 600; }
+  .seg { display: inline-flex; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { border-radius: 0; margin-left: -1px; }
+  .seg label:first-of-type { border-radius: 8px 0 0 8px; margin-left: 0; }
+  .seg label:last-of-type { border-radius: 0 8px 8px 0; }
+  .seg input:checked + label { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .seg input:focus-visible + label, button:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--rs); outline-offset: 2px; }
+  .scrub { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-width: 260px; }
+  .scrub input { flex: 1; accent-color: var(--text); }
+  .scrub output { font-variant-numeric: tabular-nums; min-width: 104px; text-align: right; font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+  @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .chart-card { padding: 12px 8px 4px; position: relative; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .axis text { fill: var(--text-2); font-size: 12px; }
+  .axis line, .axis path { stroke: var(--border); }
+  .gridline { stroke: var(--grid); }
+  .axis-title { fill: var(--text-2); font-size: 12.5px; }
+  .finish-label { fill: var(--text); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+  .head-label { fill: var(--text); font-size: 12.5px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+  .crosshair { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; }
+
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+    min-width: 190px; display: none; z-index: 2;
+  }
+  .tooltip .tt-x { color: var(--text-2); margin-bottom: 4px; }
+  .tt-row { display: flex; align-items: center; gap: 8px; }
+  .tt-row .key { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+  .tt-row strong { font-variant-numeric: tabular-nums; min-width: 56px; }
+  .tt-row span { color: var(--text-2); }
+
+  .board { padding: 14px; }
+  .board h2, .trophies h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); margin: 0 0 10px; }
+  .lane {
+    display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; align-items: center;
+    padding: 10px 10px 10px 12px; border-radius: 10px; background: var(--surface-2); margin-bottom: 8px;
+    border-left: 4px solid var(--c);
+  }
+  .lane .pos { font-size: 20px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .lane .name { font-weight: 600; }
+  .lane .acc { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .lane .meta { grid-column: 2 / 4; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .lane .meta b { color: var(--text); font-weight: 600; }
+  .board .note { font-size: 12px; color: var(--text-2); margin: 6px 2px 0; }
+  #lanes { display: flex; flex-direction: column; }
+  .lane .name { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .lane .name input { width: 16px; height: 16px; margin: 0; accent-color: var(--c); cursor: pointer; flex: none; }
+  .lane.off { opacity: .45; border-left-style: dashed; }
+  .lane.off .acc { visibility: hidden; }
+  tr.avg td { font-weight: 700; border-bottom: 2px solid var(--text-2); }
+
+  .trophies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
+  @media (max-width: 920px) { .trophies { grid-template-columns: 1fr; } }
+  .trophy { padding: 16px; transition: opacity .4s; }
+  .trophy.locked { opacity: .45; }
+  .trophy .t-title { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+  .trophy .t-winner { font-size: 20px; font-weight: 700; margin: 4px 0; display: flex; align-items: center; gap: 8px; }
+  .trophy .t-winner i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); display: inline-block; }
+  .trophy p { margin: 0; color: var(--text-2); font-size: 14px; }
+
+  details { margin-top: 20px; }
+  summary { cursor: pointer; color: var(--text-2); font-size: 14px; }
+  table { border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; width: 100%; }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-2); font-weight: 600; }
+  .foot { color: var(--text-2); font-size: 12.5px; margin-top: 18px; max-width: 900px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The tuning race: who reaches 56.5% first?</h1>
+  <p class="sub">Three hyperparameter tuners each get 500 training epochs to tune an MLP on CIFAR-10.
+    The line is the best validation accuracy found so far. The finish line is 56.5%.</p>
+
+  <div class="controls">
+    <button id="play" class="primary">▶ Start race</button>
+    <button id="reset">Reset</button>
+    <div class="group">
+      <span>Distance</span>
+      <div class="seg" role="radiogroup" aria-label="x-axis">
+        <input type="radio" name="x" id="x-ep" value="ep" checked><label for="x-ep">Epochs</label>
+        <input type="radio" name="x" id="x-min" value="min"><label for="x-min">Minutes</label>
+      </div>
+    </div>
+    <div class="group">
+      <span>Race</span>
+      <div class="seg" role="radiogroup" aria-label="seed">
+        <input type="radio" name="seed" id="s-mean" value="mean" checked><label for="s-mean">Avg of 3</label>
+        <input type="radio" name="seed" id="s-0" value="0"><label for="s-0">Seed 0</label>
+        <input type="radio" name="seed" id="s-1" value="1"><label for="s-1">Seed 1</label>
+        <input type="radio" name="seed" id="s-2" value="2"><label for="s-2">Seed 2</label>
+      </div>
+    </div>
+    <div class="scrub">
+      <input id="scrub" type="range" min="0" max="1000" value="1000" aria-label="race progress">
+      <output id="scrub-out"></output>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="card chart-card" id="chart-card">
+      <svg id="chart" viewBox="0 0 820 470" role="img" aria-label="Best validation accuracy so far for each tuner"></svg>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+    <div class="card board">
+      <h2>Leaderboard</h2>
+      <div id="lanes"></div>
+      <p class="note" id="board-note"></p>
+    </div>
+  </div>
+
+  <div class="trophies">
+    <div class="card trophy locked" id="t-sprint">
+      <div class="t-title">Sprint: first to 56.5%</div>
+      <div class="t-winner"></div><p></p>
+    </div>
+    <div class="card trophy locked" id="t-high">
+      <div class="t-title">Highest finish (validation)</div>
+      <div class="t-winner"></div><p></p>
+    </div>
+    <div class="card trophy locked" id="t-test">
+      <div class="t-title">Test set (unseen data)</div>
+      <div class="t-winner"></div><p></p>
+    </div>
+  </div>
+
+  <details>
+    <summary>Show the numbers as a table</summary>
+    <table id="table"></table>
+  </details>
+
+  <p class="foot">Each seed is a separate run of each tuner. "Avg of 3" plots the mean best-so-far across seeds
+    (band = lowest to highest seed). Finish ticks on the line mark where each seed crossed 56.5%; the leaderboard
+    reports the average of those three crossings. On seed 0 every tuner's first trial already scores 56.6%, so all three
+    finish at 10 epochs there. The y-axis starts at 54%, which hides a few very early trials.
+    Test accuracy: each seed's best config (by validation) retrained on all 50k training images and tested once.</p>
+</main>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.HPO_DATA;
+const TARGET = D.target;
+const COLOR_VAR = { random_search: "--rs", hyperband: "--hb", bayes_opt: "--bo" };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const XI = { ep: 0, min: 1 };                      // index into each point [epochs, minutes, best, trial, complete]
+const state = { x: "ep", seed: "mean", t: 1, playing: false, hidden: new Set() };
+const shown = () => D.methods.filter(m => !state.hidden.has(m.id));
+
+// ---------- data helpers ----------
+const seedsOf = m => state.seed === "mean" ? m.seeds : m.seeds.filter(s => String(s.seed) === state.seed);
+const endOf = (s, x) => s.end[XI[x]];
+const methodEnd = (m, x) => Math.max(...seedsOf(m).map(s => endOf(s, x)));
+const xMax = x => Math.max(...D.methods.map(m => Math.max(...m.seeds.map(s => endOf(s, x)))));
+
+// best-so-far of one seed at distance xv (null before its first complete trial)
+function seedValueAt(s, xv, x) {
+  const i = XI[x]; let v = null;
+  for (const p of s.pts) { if (p[i] <= xv) v = p[2]; else break; }
+  return v;
+}
+// trials started by distance xv
+function trialsAt(s, xv, x) {
+  const i = XI[x]; let n = 0;
+  for (const p of s.pts) { if (p[i] <= xv) n = p[3] + 1; else break; }
+  return n;
+}
+// value for the current view: mean (with min/max) over selected seeds
+function valueAt(m, xv, x) {
+  const vs = seedsOf(m).map(s => seedValueAt(s, Math.min(xv, endOf(s, x)), x));
+  if (vs.some(v => v === null)) return null;
+  return { mean: vs.reduce((a, b) => a + b, 0) / vs.length, lo: Math.min(...vs), hi: Math.max(...vs) };
+}
+const finishOf = (s, x) => { const p = s.pts.find(p => p[2] >= TARGET); return p ? p[XI[x]] : null; };
+
+// ---------- formatting ----------
+const pct = v => (v * 100).toFixed(2) + "%";
+const fmtX = (v, x) => x === "ep" ? `${Math.round(v)} epochs` : `${v.toFixed(2)} min`;
+const fmtXShort = (v, x) => x === "ep" ? `${Math.round(v)} ep` : `${v.toFixed(2)} min`;
+
+// ---------- chart ----------
+const svg = document.getElementById("chart");
+const NS = "http://www.w3.org/2000/svg";
+const W = 820, H = 470, M = { l: 74, r: 150, t: 30, b: 48 };
+const Y0 = 0.54, Y1 = 0.58;
+const el = (tag, attrs = {}, parent = svg) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.appendChild(e); return e;
+};
+const sy = v => M.t + (Y1 - Math.max(Y0, Math.min(Y1, v))) / (Y1 - Y0) * (H - M.t - M.b);
+let sx = v => v;
+
+function stepPath(points) {           // points: [[x, y], ...] -> step-after path
+  if (!points.length) return "";
+  let d = `M${sx(points[0][0])},${sy(points[0][1])}`;
+  for (let k = 1; k < points.length; k++) d += `H${sx(points[k][0])}V${sy(points[k][1])}`;
+  return d;
+}
+// sample the current view on the x positions where any selected seed changes
+function series(m, x, upTo) {
+  const xs = new Set();
+  for (const s of seedsOf(m)) for (const p of s.pts) if (p[XI[x]] <= upTo) xs.add(p[XI[x]]);
+  const end = Math.min(upTo, methodEnd(m, x)); xs.add(end);
+  const out = [];
+  for (const xv of [...xs].sort((a, b) => a - b)) {
+    const v = valueAt(m, xv, x); if (v) out.push([xv, v]);
+  }
+  return out;
+}
+
+function draw() {
+  svg.textContent = "";
+  tooltip.style.display = "none";
+  const x = state.x, max = xMax(x), cur = state.t * max;
+  sx = v => M.l + v / max * (W - M.l - M.r);
+
+  // defs: checkered finish pattern + clip
+  const defs = el("defs");
+  const pat = el("pattern", { id: "checker", width: 8, height: 8, patternUnits: "userSpaceOnUse" }, defs);
+  el("rect", { width: 8, height: 8, fill: css("--finish-b") }, pat);
+  el("rect", { width: 4, height: 4, fill: css("--finish-a") }, pat);
+  el("rect", { x: 4, y: 4, width: 4, height: 4, fill: css("--finish-a") }, pat);
+  const clip = el("clipPath", { id: "plot" }, defs);
+  el("rect", { x: M.l, y: M.t - 2, width: W - M.l - M.r + 2, height: H - M.t - M.b + 2 }, clip);
+
+  // grid + axes
+  const ax = el("g", { class: "axis" });
+  for (let v = Y0; v <= Y1 + 1e-9; v += 0.005) {
+    el("line", { x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v), class: "gridline" }, ax);
+    const t = el("text", { x: M.l - 8, y: sy(v) + 4, "text-anchor": "end" }, ax); t.textContent = (v * 100).toFixed(1) + "%";
+  }
+  const step = x === "ep" ? 100 : 1;
+  for (let v = 0; v <= max; v += step) {
+    const t = el("text", { x: sx(v), y: H - M.b + 18, "text-anchor": "middle" }, ax); t.textContent = v;
+  }
+  el("line", { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b }, ax);
+  const xt = el("text", { x: (M.l + W - M.r) / 2, y: H - 8, "text-anchor": "middle", class: "axis-title" });
+  xt.textContent = x === "ep" ? "distance: cumulative training epochs" : "distance: wall-clock minutes (RTX 4060)";
+  const yt = el("text", { x: -(M.t + H - M.b) / 2, y: 16, transform: "rotate(-90)", "text-anchor": "middle", class: "axis-title" });
+  yt.setAttribute("y", 14);
+  yt.textContent = "best validation accuracy so far";
+
+  // finish line
+  el("rect", { x: M.l, y: sy(TARGET) - 3, width: W - M.l - M.r, height: 6, fill: "url(#checker)", opacity: 0.55 });
+  const fl = el("text", { x: W - M.r + 8, y: sy(TARGET) + 4, class: "finish-label" }); fl.textContent = "FINISH 56.5%";
+
+  const plot = el("g", { "clip-path": "url(#plot)" });
+  const heads = [];
+  for (const m of shown()) {
+    const c = css(COLOR_VAR[m.id]);
+    const pts = series(m, x, cur);
+    if (state.seed === "mean" && pts.length) {   // min-max band across seeds
+      let d = `M${sx(pts[0][0])},${sy(pts[0][1].hi)}`;
+      for (let k = 1; k < pts.length; k++) d += `H${sx(pts[k][0])}V${sy(pts[k][1].hi)}`;
+      for (let k = pts.length - 1; k >= 0; k--) d += `V${sy(pts[k][1].lo)}` + (k ? `H${sx(pts[k - 1][0])}` : "");
+      el("path", { d: d + "Z", fill: c, opacity: 0.12 }, plot);
+    }
+    el("path", { d: stepPath(pts.map(p => [p[0], p[1].mean])), fill: "none", stroke: c, "stroke-width": 2.5,
+                 "stroke-linejoin": "round" }, plot);
+    // finish ticks for each seed that has crossed by now
+    for (const s of seedsOf(m)) {
+      const f = finishOf(s, x);
+      if (f !== null && f <= cur) {
+        el("circle", { cx: sx(f), cy: sy(TARGET), r: 5.5, fill: c, stroke: css("--surface"), "stroke-width": 2 });
+      }
+    }
+    if (pts.length) {
+      const last = pts[pts.length - 1];
+      heads.push({ m, c, x: sx(last[0]), y: sy(last[1].mean) });
+    }
+  }
+  // runner heads + direct labels (nudged apart vertically)
+  heads.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < heads.length; k++) heads[k].ly = Math.max(heads[k].y, (heads[k - 1].ly ?? heads[k - 1].y) + 16);
+  if (heads[0]) heads[0].ly = heads[0].y;
+  for (const h of heads) {
+    el("circle", { cx: h.x, cy: h.y, r: 6, fill: h.c, stroke: css("--surface"), "stroke-width": 2 });
+    const t = el("text", { x: h.x + 10, y: h.ly + 4, class: "head-label" }); t.textContent = h.m.label;
+  }
+
+  // hover layer
+  crossLine = el("line", { class: "crosshair", y1: M.t, y2: H - M.b, visibility: "hidden" });
+  const hit = el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "transparent" });
+  hit.addEventListener("pointermove", onHover);
+  hit.addEventListener("pointerleave", () => { tooltip.style.display = "none"; crossLine.setAttribute("visibility", "hidden"); });
+
+  updateBoard(cur);
+}
+
+// ---------- tooltip ----------
+const tooltip = document.getElementById("tooltip");
+let crossLine;
+function onHover(ev) {
+  const r = svg.getBoundingClientRect(), k = W / r.width;
+  const px = (ev.clientX - r.left) * k;
+  const max = xMax(state.x), cur = state.t * max;
+  const xv = Math.max(0, Math.min(cur, (px - M.l) / (W - M.l - M.r) * max));
+  crossLine.setAttribute("x1", sx(xv)); crossLine.setAttribute("x2", sx(xv)); crossLine.setAttribute("visibility", "visible");
+  tooltip.textContent = "";
+  const head = document.createElement("div"); head.className = "tt-x"; head.textContent = "at " + fmtX(xv, state.x);
+  tooltip.appendChild(head);
+  for (const m of shown()) {
+    const v = valueAt(m, Math.min(xv, methodEnd(m, state.x)), state.x);
+    const row = document.createElement("div"); row.className = "tt-row";
+    const key = document.createElement("i"); key.className = "key"; key.style.background = css(COLOR_VAR[m.id]);
+    const val = document.createElement("strong"); val.textContent = v ? pct(v.mean) : "—";
+    const name = document.createElement("span"); name.textContent = m.label;
+    row.append(key, val, name); tooltip.appendChild(row);
+  }
+  const card = document.getElementById("chart-card").getBoundingClientRect();
+  let left = ev.clientX - card.left + 14;
+  if (left + 210 > card.width) left = ev.clientX - card.left - 224;
+  tooltip.style.left = left + "px"; tooltip.style.top = (ev.clientY - card.top + 12) + "px";
+  tooltip.style.display = "block";
+}
+
+// ---------- leaderboard, trophies, table ----------
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+const std = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+
+const laneEls = {};
+function buildLanes() {
+  const lanes = document.getElementById("lanes");
+  for (const m of D.methods) {
+    const lane = document.createElement("div"); lane.className = "lane";
+    lane.style.setProperty("--c", css(COLOR_VAR[m.id]));
+    const pos = document.createElement("div"); pos.className = "pos";
+    const name = document.createElement("label"); name.className = "name";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true;
+    cb.setAttribute("aria-label", "show " + m.label);
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.hidden.delete(m.id); else state.hidden.add(m.id);
+      draw();
+    });
+    name.append(cb, document.createTextNode(m.label));
+    const acc = document.createElement("div"); acc.className = "acc";
+    const meta = document.createElement("div"); meta.className = "meta";
+    lane.append(pos, name, acc, meta); lanes.appendChild(lane);
+    laneEls[m.id] = { lane, pos, acc, meta };
+  }
+}
+
+function updateBoard(cur) {
+  const x = state.x, rows = [];
+  for (const m of D.methods) {
+    const ss = seedsOf(m);
+    const v = valueAt(m, Math.min(cur, methodEnd(m, x)), x);
+    const fins = ss.map(s => finishOf(s, x));
+    const nDone = fins.filter(f => f !== null && f <= cur).length;
+    const done = nDone === ss.length;
+    const trials = ss.map(s => trialsAt(s, Math.min(cur, endOf(s, x)), x));
+    rows.push({ m, v: v ? v.mean : -1, done, nDone, nSeeds: ss.length, fin: done ? mean(fins) : null,
+                trials: mean(trials), on: !state.hidden.has(m.id) });
+  }
+  // visible tuners ranked by accuracy, hidden ones listed after them
+  rows.sort((a, b) => (b.on - a.on) || (b.v - a.v));
+  let rank = 0;
+  rows.forEach((r, i) => {
+    const e = laneEls[r.m.id];
+    e.lane.style.order = i;
+    e.lane.classList.toggle("off", !r.on);
+    e.pos.textContent = r.on ? ++rank : "–";
+    e.acc.textContent = r.v > 0 ? pct(r.v) : "—";
+    e.meta.textContent = "";
+    const b = document.createElement("b");
+    if (r.done) b.textContent = `✓ finished${r.nSeeds > 1 ? ", avg" : " at"} ${fmtXShort(r.fin, x)}`;
+    else if (r.nSeeds > 1) b.textContent = `${r.nDone}/${r.nSeeds} seeds finished`;
+    else b.textContent = "running…";
+    e.meta.append(b, document.createTextNode(` · ${Math.round(r.trials)} configs tried`));
+  });
+  const nOn = rows.filter(r => r.on).length;
+  document.getElementById("board-note").textContent =
+    (state.seed === "mean" ? "Average of seeds 0, 1, 2. " : `Seed ${state.seed} only. `) +
+    "Ranked by best validation accuracy so far. Untick a tuner to hide it.";
+
+  const over = state.t >= 0.999;
+  const vis = rows.filter(r => r.on);
+  const among = nOn < D.methods.length ? ` (among the ${nOn} shown)` : "";
+  // sprint trophy
+  const sprint = vis.filter(r => r.done).sort((a, b) => a.fin - b.fin);
+  setTrophy("t-sprint", over && sprint[0], sprint[0] && sprint[0].m,
+    (state.seed === "mean" ? "Average finish" : "Finish") + among + ". " +
+    sprint.map(r => `${r.m.label}: ${fmtXShort(r.fin, x)}`).join(" · "));
+  // highest finish
+  const high = [...vis].sort((a, b) => b.v - a.v)[0];
+  setTrophy("t-high", over && high, high && high.m,
+    (among ? among.trim() + ". " : "") + vis.map(r => `${r.m.label}: ${pct(r.v)}`).join(" · "));
+  // test set
+  const tests = shown().map(m => ({ m, a: seedsOf(m).map(s => s.test_acc) }))
+    .map(t => ({ ...t, mu: mean(t.a), sd: t.a.length > 1 ? std(t.a) : null }))
+    .sort((a, b) => b.mu - a.mu);
+  setTrophy("t-test", over && tests[0], tests[0] && tests[0].m,
+    (among ? among.trim() + ". " : "") +
+    tests.map(t => `${t.m.label}: ${pct(t.mu)}${t.sd !== null ? " ± " + (t.sd * 100).toFixed(2) : ""}`).join(" · ") +
+    (state.seed === "mean" ? ". Gaps are smaller than the seed-to-seed spread, so no clear winner on test."
+                           : ". One seed only; switch to Avg of 3 for the fair comparison."));
+
+  document.getElementById("scrub-out").textContent = fmtX(cur, x);
+}
+
+function setTrophy(id, unlocked, m, text) {
+  const card = document.getElementById(id);
+  card.classList.toggle("locked", !unlocked);
+  const w = card.querySelector(".t-winner"); w.textContent = "";
+  if (unlocked && m) {
+    const dot = document.createElement("i"); card.style.setProperty("--c", css(COLOR_VAR[m.id]));
+    w.append(dot, document.createTextNode(m.label));
+    card.querySelector("p").textContent = text;
+  } else {
+    w.textContent = "?";
+    card.querySelector("p").textContent = shown().length ? "Revealed when the race ends." : "No tuners shown.";
+  }
+}
+
+function buildTable() {
+  const t = document.getElementById("table"); t.textContent = "";
+  const hr = t.insertRow();
+  for (const h of ["Tuner", "Seed", "Epochs to 56.5%", "Minutes to 56.5%", "Best val acc", "Test acc", "Configs tried", "Fully trained"]) {
+    const th = document.createElement("th"); th.textContent = h; hr.appendChild(th);
+  }
+  for (const m of D.methods) {
+    for (const s of m.seeds) {
+      const r = t.insertRow();
+      const cells = [m.label, s.seed, finishOf(s, "ep") ?? "—", (finishOf(s, "min") ?? 0).toFixed(2),
+        pct(s.pts[s.pts.length - 1][2]), pct(s.test_acc), s.n_trials, s.n_complete];
+      for (const c of cells) r.insertCell().textContent = c;
+    }
+    // average of the 3 seeds (test acc also shows the std across seeds)
+    const col = f => m.seeds.map(f);
+    const r = t.insertRow(); r.className = "avg";
+    const tests = col(s => s.test_acc);
+    const cells = [m.label, "Avg of 3", mean(col(s => finishOf(s, "ep"))).toFixed(1),
+      mean(col(s => finishOf(s, "min"))).toFixed(2), pct(mean(col(s => s.pts[s.pts.length - 1][2]))),
+      `${pct(mean(tests))} ± ${(std(tests) * 100).toFixed(2)}`, mean(col(s => s.n_trials)).toFixed(1),
+      mean(col(s => s.n_complete)).toFixed(1)];
+    for (const c of cells) r.insertCell().textContent = c;
+  }
+}
+
+// ---------- controls ----------
+const playBtn = document.getElementById("play"), scrub = document.getElementById("scrub");
+const RACE_MS = 14000;
+let last = null;
+function frame(ts) {
+  if (!state.playing) return;
+  if (last !== null) state.t = Math.min(1, state.t + (ts - last) / RACE_MS);
+  last = ts;
+  scrub.value = Math.round(state.t * 1000); draw();
+  if (state.t >= 1) { setPlaying(false); return; }
+  requestAnimationFrame(frame);
+}
+function setPlaying(on) {
+  state.playing = on; last = null;
+  playBtn.textContent = on ? "❚❚ Pause" : (state.t >= 1 ? "▶ Race again" : "▶ Start race");
+  if (on) { if (state.t >= 1) state.t = 0; requestAnimationFrame(frame); }
+}
+playBtn.addEventListener("click", () => setPlaying(!state.playing));
+document.getElementById("reset").addEventListener("click", () => { setPlaying(false); state.t = 0; scrub.value = 0; draw(); playBtn.textContent = "▶ Start race"; });
+scrub.addEventListener("input", () => { setPlaying(false); state.t = scrub.value / 1000; draw();
+  playBtn.textContent = state.t >= 1 ? "▶ Race again" : "▶ Start race"; });
+document.querySelectorAll("input[name=x]").forEach(i => i.addEventListener("change", () => { state.x = i.value; draw(); }));
+document.querySelectorAll("input[name=seed]").forEach(i => i.addEventListener("change", () => { state.seed = i.value; draw(); }));
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && e.target === document.body) { e.preventDefault(); setPlaying(!state.playing); }
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+// start at the line, ready to race
+state.t = 0; scrub.value = 0;
+buildTable(); buildLanes(); draw();
+</script>
+</body>
+</html>
